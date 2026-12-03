@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Incident #{{ incident.id }} &middot; CampusNet SOC{% endblock %}
+
+{% block content %}
+  <div class="breadcrumb">
+    <a href="{{ url_for('dashboard') }}">&larr; Back to Dashboard</a>
+    <span>/</span>
+    <span>Incident #{{ incident.id }}</span>
+  </div>
+
+  <div class="page-header">
+    <div>
+      <p class="eyebrow">Incident Response Case</p>
+      <h2 class="page-title">Incident <span class="mono">#{{ incident.id }}</span> &mdash; <span style="text-transform: capitalize;">{{ incident.type }}</span></h2>
+      <p class="page-subtitle">Strict sequential state transitions with immutable timestamped audit trail.</p>
+    </div>
+    <div class="header-actions">
+      {% if following and session.role == 'analyst' %}
+      <form method="post" action="{{ url_for('advance_incident', incident_id=incident.id) }}">
+        <input type="hidden" name="next" value="{{ following }}">
+        <button type="submit" class="btn btn-primary">
+          Advance to {{ following }} &rarr;
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if incident.state == 'Closed' %}
+  <div class="status-banner success">
+    <div>
+      <strong>Incident Closed</strong> &mdash; All response stages have been completed and verified.
+    </div>
+    <span class="state-pill closed"><span class="dot"></span>Closed</span>
+  </div>
+  {% elif session.role != 'analyst' %}
+  <div class="status-banner">
+    <div>
+      <strong>Read-only view</strong> &mdash; Only an <strong>analyst</strong> can advance an incident to the next response state.
+    </div>
+    <span class="state-pill {{ incident.state|lower }}"><span class="dot"></span>{{ incident.state }}</span>
+  </div>
+  {% endif %}
+
+  <section class="detail-meta-grid" aria-label="Incident summary">
+    <div class="meta-box">
+      <div class="meta-label">Incident Type</div>
+      <div class="meta-value" style="text-transform: capitalize;">{{ incident.type }}</div>
+    </div>
+    <div class="meta-box">
+      <div class="meta-label">Severity</div>
+      <div class="meta-value"><span class="badge {{ incident.severity|lower }}"><span class="dot"></span>{{ incident.severity }}</span></div>
+    </div>
+    <div class="meta-box">
+      <div class="meta-label">Current State</div>
+      <div class="meta-value"><span class="state-pill {{ incident.state|lower }}"><span class="dot"></span>{{ incident.state }}</span></div>
+    </div>
+    <div class="meta-box">
+      <div class="meta-label">Last Updated</div>
+      <div class="meta-value mono" style="font-size: 13.5px;">{{ incident.updated_at }}</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title-group">
+        <h3>Response Lifecycle Progress</h3>
+        <p>Ordered progression from detection to closure</p>
+      </div>
+      {% if following %}
+      <span class="panel-badge">Next allowed: {{ following }}</span>
+      {% else %}
+      <span class="panel-badge">Lifecycle complete</span>
+      {% endif %}
+    </div>
+
+    {% set current_idx = states.index(incident.state) if incident.state in states else 0 %}
+    <div class="stepper">
+      {% for state in states %}
+      {% set idx = loop.index0 %}
+      <div class="step-node {% if idx < current_idx or (incident.state == 'Closed' and idx == current_idx) %}done{% elif idx == current_idx %}current{% endif %}">
+        <div class="step-circle">
+          {% if idx < current_idx or (incident.state == 'Closed' and idx == current_idx) %}
+            &#10003;
+          {% else %}
+            {{ loop.index }}
+          {% endif %}
+        </div>
+        <div class="step-label">{{ state }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title-group">
+        <h3>Timestamped State History</h3>
+        <p>Chronological log of all state changes recorded for this incident</p>
+      </div>
+      <span class="panel-badge tabular">{{ history|length }} events</span>
+    </div>
+
+    <ol class="timeline">
+      {% for change in history %}
+      <li class="timeline-item">
+        <span class="timeline-dot" aria-hidden="true"></span>
+        <div class="timeline-row">
+          <div>
+            <span class="state-pill {{ change.state|lower }}"><span class="dot"></span>{{ change.state }}</span>
+          </div>
+          <span class="mono" style="font-size: 12.5px; color: var(--muted);">{{ change.changed_at }}</span>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+{% endblock %}

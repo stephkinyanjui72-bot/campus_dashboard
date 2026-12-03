@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign In &middot; CampusNet SOC</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="login-body">
+  <div class="login-card">
+    <div class="login-brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+      </span>
+      <div>
+        <h1>CampusNet SOC</h1>
+        <p>Network Intrusion Alert &amp; Incident Response</p>
+      </div>
+    </div>
+
+    {% if error %}
+    <div class="alert-error" role="alert">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('login') }}">
+      <div class="form-field">
+        <label for="username">Username</label>
+        <input class="form-input" id="username" name="username" autocomplete="username" placeholder="Enter your username" required autofocus>
+      </div>
+
+      <div class="form-field">
+        <label for="password">Password</label>
+        <div class="input-wrap">
+          <input class="form-input" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required style="padding-right: 60px;">
+          <button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">Show</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full">Sign in to Console</button>
+    </form>
+
+    <div class="demo-divider">Quick Demo Access</div>
+    <div class="demo-grid">
+      <button type="button" class="demo-chip" data-user="analyst" data-pass="analyst123">
+        <strong>Analyst</strong>
+        <span>Triage &amp; workflow</span>
+      </button>
+      <button type="button" class="demo-chip" data-user="responder" data-pass="responder123">
+        <strong>Responder</strong>
+        <span>Read-only monitor</span>
+      </button>
+      <button type="button" class="demo-chip" data-user="admin" data-pass="admin123">
+        <strong>Admin</strong>
+        <span>Threshold rules</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var pwInput = document.getElementById("password");
+      var pwToggle = document.getElementById("pwToggle");
+      pwToggle.addEventListener("click", function () {
+        var hidden = pwInput.type === "password";
+        pwInput.type = hidden ? "text" : "password";
+        pwToggle.textContent = hidden ? "Hide" : "Show";
+      });
+
+      var userInput = document.getElementById("username");
+      document.querySelectorAll(".demo-chip").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          userInput.value = chip.getAttribute("data-user");
+          pwInput.value = chip.getAttribute("data-pass");
+          userInput.focus();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

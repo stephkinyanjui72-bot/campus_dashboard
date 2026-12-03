@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% block title %}Dashboard &middot; CampusNet SOC{% endblock %}
+
+{% block content %}
+  {% set total_incidents = incidents|length %}
+  {% set closed_incidents = counts['Closed'] %}
+  {% set active_incidents = total_incidents - closed_incidents %}
+  {% set unlinked_alerts = alerts|selectattr('incident_id', 'none')|list|length %}
+
+  <div class="page-header">
+    <div>
+      <p class="eyebrow">Security Operations Center</p>
+      <h2 class="page-title">Network Monitoring Overview</h2>
+      <p class="page-subtitle">Detect threshold breaches, dispatch alerts, and drive incidents through resolution.</p>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-secondary" href="{{ url_for('report') }}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Summary Report
+      </a>
+      <form method="post" action="{{ url_for('load_events') }}">
+        <button type="submit" class="btn btn-primary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          Load sample events
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <section class="metrics-grid" aria-label="Key metrics">
+    <article class="metric-card blue">
+      <div class="metric-top">
+        <span class="metric-label">Total Alerts</span>
+        <span class="metric-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </span>
+      </div>
+      <strong class="metric-value">{{ alerts|length }}</strong>
+      <div class="metric-foot">{{ unlinked_alerts }} awaiting incident creation</div>
+    </article>
+
+    <article class="metric-card orange">
+      <div class="metric-top">
+        <span class="metric-label">Active Incidents</span>
+        <span class="metric-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </span>
+      </div>
+      <strong class="metric-value">{{ active_incidents }}</strong>
+      <div class="metric-foot">Currently in response lifecycle</div>
+    </article>
+
+    <article class="metric-card green">
+      <div class="metric-top">
+        <span class="metric-label">Closed Incidents</span>
+        <span class="metric-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </span>
+      </div>
+      <strong class="metric-value">{{ closed_incidents }}</strong>
+      <div class="metric-foot">
+        {% if total_incidents > 0 %}{{ ((closed_incidents / total_incidents) * 100)|round|int }}% resolution rate{% else %}No incidents recorded{% endif %}
+      </div>
+    </article>
+
+    <article class="metric-card purple">
+      <div class="metric-top">
+        <span class="metric-label">Detected Queue</span>
+        <span class="metric-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </span>
+      </div>
+      <strong class="metric-value">{{ counts['Detected'] }}</strong>
+      <div class="metric-foot">Awaiting initial triage</div>
+    </article>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title-group">
+        <h3>Incident Response Pipeline</h3>
+        <p>Ordered six-stage containment and recovery workflow</p>
+      </div>
+      <span class="panel-badge tabular">{{ total_incidents }} total tracked</span>
+    </div>
+    <div class="pipeline-grid">
+      {% for state, count in counts.items() %}
+      <div class="pipeline-stage {% if count > 0 %}has-items{% endif %} {% if state == 'Closed' %}is-closed{% endif %}">
+        <div class="stage-step">
+          <span>Stage {{ loop.index }}</span>
+          {% if count > 0 %}<span>&bull; Active</span>{% endif %}
+        </div>
+        <div class="stage-count">{{ count }}</div>
+        <div class="stage-name">{{ state }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title-group">
+        <h3>Security Alerts</h3>
+        <p>Triggered when aggregated network events exceed configured thresholds</p>
+      </div>
+      <div class="toolbar">
+        <div class="filter-pills" id="alertFilters" role="group" aria-label="Filter alerts by severity">
+          <button type="button" class="filter-pill active" data-filter="all">All</button>
+          <button type="button" class="filter-pill" data-filter="critical">Critical</button>
+          <button type="button" class="filter-pill" data-filter="high">High</button>
+          <button type="button" class="filter-pill" data-filter="medium">Medium</button>
+          <button type="button" class="filter-pill" data-filter="low">Low</button>
+        </div>
+        <input type="search" id="alertSearch" class="search-input" placeholder="Filter alerts..." aria-label="Search alerts">
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table id="alertsTable">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Event Type</th>
+            <th>Details</th>
+            <th>Severity &amp; Score</th>
+            <th>Detected At</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for alert in alerts %}
+          <tr data-severity="{{ alert.severity|lower }}" data-search="{{ alert.type|lower }} {{ alert.message|lower }} #{{ alert.id }}">
+            <td class="mono">#{{ alert.id }}</td>
+            <td><strong style="text-transform: capitalize;">{{ alert.type }}</strong></td>
+            <td>{{ alert.message }}</td>
+            <td>
+              <div class="severity-cell">
+                <span class="badge {{ alert.severity|lower }}">
+                  <span class="dot"></span>
+                  {{ alert.severity }} &middot; {{ alert.score }}
+                </span>
+                <div class="score-bar" title="Risk score: {{ alert.score }}/100">
+                  <div class="score-fill {{ alert.severity|lower }}" style="width: {{ alert.score }}%;"></div>
+                </div>
+              </div>
+            </td>
+            <td class="mono" style="font-size: 12.5px; color: var(--muted);">{{ alert.created_at }}</td>
+            <td>
+              {% if alert.incident_id %}
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('incident_detail', incident_id=alert.incident_id) }}">Open incident #{{ alert.incident_id }} &rarr;</a>
+              {% elif session.role == 'analyst' %}
+                <form method="post" action="{{ url_for('create_incident', alert_id=alert.id) }}">
+                  <button type="submit" class="btn btn-primary btn-sm">Create incident</button>
+                </form>
+              {% else %}
+                <span style="color: var(--muted); font-size: 12px;">Analyst required</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="empty-cell">
+              <div class="empty-state">
+                <strong>No security alerts yet</strong>
+                <span>Click &ldquo;Load sample events&rdquo; above to simulate campus traffic and trigger threshold alerts.</span>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="two-column">
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <h3>Incident Register</h3>
+          <p>Active and historical incidents across the campus network</p>
+        </div>
+        <div class="filter-pills" id="incidentFilters" role="group" aria-label="Filter incidents">
+          <button type="button" class="filter-pill active" data-inc-filter="all">All</button>
+          <button type="button" class="filter-pill" data-inc-filter="open">Open</button>
+          <button type="button" class="filter-pill" data-inc-filter="closed">Closed</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="incidentsTable">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Type</th>
+              <th>Severity</th>
+              <th>State</th>
+              <th>Last Updated</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for incident in incidents %}
+            <tr data-state="{{ incident.state|lower }}">
+              <td class="mono">#{{ incident.id }}</td>
+              <td style="text-transform: capitalize; font-weight: 600;">{{ incident.type }}</td>
+              <td><span class="badge {{ incident.severity|lower }}">{{ incident.severity }}</span></td>
+              <td>
+                <span class="state-pill {{ incident.state|lower }}">
+                  <span class="dot"></span>
+                  {{ incident.state }}
+                </span>
+              </td>
+              <td class="mono" style="font-size: 12.5px; color: var(--muted);">{{ incident.updated_at }}</td>
+              <td style="text-align: right;">
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('incident_detail', incident_id=incident.id) }}">Inspect &rarr;</a>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="6" class="empty-cell">
+                <div class="empty-state">
+                  <strong>No incidents tracked</strong>
+                  <span>Promote a security alert to begin incident response.</span>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside>
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h3>Alert Thresholds</h3>
+            <p>{% if session.role == 'admin' %}Configure event triggers{% else %}Current rule limits{% endif %}</p>
+          </div>
+          <span class="panel-badge">{% if session.role == 'admin' %}Editable{% else %}Admin only{% endif %}</span>
+        </div>
+
+        {% if session.role == 'admin' %}
+          {% for threshold in thresholds %}
+          <form class="threshold-row" method="post" action="{{ url_for('set_threshold') }}">
+            <label class="threshold-label" for="limit-{{ loop.index }}">{{ threshold.type }}</label>
+            <div class="threshold-controls">
+              <input type="hidden" name="type" value="{{ threshold.type }}">
+              <input class="threshold-input" id="limit-{{ loop.index }}" aria-label="Limit for {{ threshold.type }}" name="limit" type="number" min="0" value="{{ threshold.event_limit }}" required>
+              <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+            </div>
+          </form>
+          {% endfor %}
+        {% else %}
+          {% for threshold in thresholds %}
+          <div class="threshold-row">
+            <span class="threshold-label">{{ threshold.type }}</span>
+            <span class="threshold-readonly-val">&gt; {{ threshold.event_limit }} events</span>
+          </div>
+          {% endfor %}
+        {% endif %}
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h3>Observer Notifications</h3>
+            <p>Automated Responder &amp; Supervisor dispatches</p>
+          </div>
+          <span class="panel-badge tabular">{{ notifications|length }}</span>
+        </div>
+        <ul class="notifications-list">
+          {% for message in notifications %}
+          <li class="note-item {% if 'Supervisor' in message %}supervisor{% endif %}">
+            <span class="note-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </span>
+            <span>{{ message }}</span>
+          </li>
+          {% else %}
+          <li class="note-item empty">No observer notifications dispatched yet.</li>
+          {% endfor %}
+        </ul>
+      </section>
+    </aside>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var activeSeverity = "all";
+    var searchTerm = "";
+    var alertRows = document.querySelectorAll("#alertsTable tbody tr[data-severity]");
+    var searchInput = document.getElementById("alertSearch");
+
+    function filterAlerts() {
+      alertRows.forEach(function (row) {
+        var sevMatch = activeSeverity === "all" || row.getAttribute("data-severity") === activeSeverity;
+        var textMatch = !searchTerm || row.getAttribute("data-search").indexOf(searchTerm) !== -1;
+        row.style.display = (sevMatch && textMatch) ? "" : "none";
+      });
+    }
+
+    document.querySelectorAll("#alertFilters .filter-pill").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.querySelectorAll("#alertFilters .filter-pill").forEach(function (b) { b.classList.remove("active"); });
+        btn.classList.add("active");
+        activeSeverity = btn.getAttribute("data-filter");
+        filterAlerts();
+      });
+    });
+
+    if (searchInput) {
+      searchInput.addEventListener("input", function () {
+        searchTerm = searchInput.value.trim().toLowerCase();
+        filterAlerts();
+      });
+    }
+
+    var incidentRows = document.querySelectorAll("#incidentsTable tbody tr[data-state]");
+    document.querySelectorAll("#incidentFilters .filter-pill").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.querySelectorAll("#incidentFilters .filter-pill").forEach(function (b) { b.classList.remove("active"); });
+        btn.classList.add("active");
+        var mode = btn.getAttribute("data-inc-filter");
+        incidentRows.forEach(function (row) {
+          var st = row.getAttribute("data-state");
+          var show = mode === "all" || (mode === "closed" ? st === "closed" : st !== "closed");
+          row.style.display = show ? "" : "none";
+        });
+      });
+    });
+  })();
+</script>
+{% endblock %}

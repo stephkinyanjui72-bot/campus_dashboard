@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Incident Report &middot; CampusNet SOC{% endblock %}
+
+{% block content %}
+  {% set total = states.values()|sum %}
+  {% set closed = states.get('Closed', 0) %}
+  {% set active = total - closed %}
+  {% set high_crit = severities.get('High', 0) + severities.get('Critical', 0) %}
+
+  <div class="breadcrumb">
+    <a href="{{ url_for('dashboard') }}">&larr; Back to Dashboard</a>
+    <span>/</span>
+    <span>Incident Report</span>
+  </div>
+
+  <div class="page-header">
+    <div>
+      <p class="eyebrow">Executive Summary</p>
+      <h2 class="page-title">Incident Distribution Report</h2>
+      <p class="page-subtitle">Breakdown of campus security incidents by workflow state and severity tier.</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-secondary" onclick="window.print()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Print Report
+      </button>
+    </div>
+  </div>
+
+  <section class="metrics-grid" aria-label="Report totals">
+    <article class="metric-card blue">
+      <div class="metric-top"><span class="metric-label">Total Incidents</span></div>
+      <strong class="metric-value">{{ total }}</strong>
+      <div class="metric-foot">Recorded in system</div>
+    </article>
+    <article class="metric-card orange">
+      <div class="metric-top"><span class="metric-label">Open Incidents</span></div>
+      <strong class="metric-value">{{ active }}</strong>
+      <div class="metric-foot">Pending closure</div>
+    </article>
+    <article class="metric-card green">
+      <div class="metric-top"><span class="metric-label">Resolved &amp; Closed</span></div>
+      <strong class="metric-value">{{ closed }}</strong>
+      <div class="metric-foot">{% if total > 0 %}{{ ((closed / total) * 100)|round|int }}% completion{% else %}0% completion{% endif %}</div>
+    </article>
+    <article class="metric-card purple">
+      <div class="metric-top"><span class="metric-label">High &amp; Critical</span></div>
+      <strong class="metric-value">{{ high_crit }}</strong>
+      <div class="metric-foot">Elevated risk cases</div>
+    </article>
+  </section>
+
+  <div class="report-grid">
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <h3>Incidents by State</h3>
+          <p>Distribution across ordered response stages</p>
+        </div>
+        <span class="panel-badge tabular">{{ total }} total</span>
+      </div>
+
+      <div class="bar-list">
+        {% for state, count in states.items() %}
+        {% set pct = ((count / total) * 100)|round(1) if total > 0 else 0 %}
+        <div>
+          <div class="bar-row-head">
+            <span class="state-pill {{ state|lower }}"><span class="dot"></span>{{ state }}</span>
+            <span class="mono" style="font-size: 13px; font-weight: 600;">{{ count }} <span style="color: var(--muted); font-weight: 400;">({{ pct }}%)</span></span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill {{ state|lower }}" style="width: {{ pct }}%;"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <h3>Incidents by Severity</h3>
+          <p>Risk classification across all tracked incidents</p>
+        </div>
+        <span class="panel-badge tabular">{{ total }} total</span>
+      </div>
+
+      <div class="bar-list">
+        {% for severity, count in severities.items() %}
+        {% set pct = ((count / total) * 100)|round(1) if total > 0 else 0 %}
+        <div>
+          <div class="bar-row-head">
+            <span class="badge {{ severity|lower }}"><span class="dot"></span>{{ severity }}</span>
+            <span class="mono" style="font-size: 13px; font-weight: 600;">{{ count }} <span style="color: var(--muted); font-weight: 400;">({{ pct }}%)</span></span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill {{ severity|lower }}" style="width: {{ pct }}%;"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+{% endblock %}
